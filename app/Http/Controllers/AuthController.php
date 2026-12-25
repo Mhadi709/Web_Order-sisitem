@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
+use Laravel\Socialite\Two\User as GoogleSocialiteUser;
 
 class AuthController extends Controller
 {
@@ -63,9 +64,16 @@ class AuthController extends Controller
             ]);
         }
 
+        if (! $googleUser instanceof GoogleSocialiteUser) {
+            return redirect()->route('login')->withErrors([
+                'google' => 'Data akun Google tidak dapat dibaca. Silakan coba lagi.',
+            ]);
+        }
+
         $email = Str::lower(trim((string) $googleUser->getEmail()));
-        $isEmailVerified = $googleUser->getRaw()['email_verified']
-            ?? $googleUser->getRaw()['verified_email']
+        $googleProfile = $googleUser->getRaw();
+        $isEmailVerified = $googleProfile['email_verified']
+            ?? $googleProfile['verified_email']
             ?? false;
 
         if (! filter_var($email, FILTER_VALIDATE_EMAIL) || $isEmailVerified !== true) {

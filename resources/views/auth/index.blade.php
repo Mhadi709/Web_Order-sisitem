@@ -111,6 +111,62 @@
                 </section>
             </div>
         </main>
-        <footer class="auth-footer"><span>© {{ date('Y') }} Lapis &amp; Seduh</span><span>Kedai Minuman &amp; Dessert · Senopati, Jakarta</span></footer>
+        <footer class="auth-footer">
+            <div class="auth-footer-inner">
+                <div class="auth-footer-grid">
+                    <section class="auth-footer-column auth-footer-brand">
+                        <a class="brand" href="{{ route('home') }}">
+                            <span class="brand-mark"><span class="material-symbols-outlined" aria-hidden="true">local_cafe</span></span>
+                            <span class="auth-footer-brand-copy"><strong>Lapis &amp; Seduh</strong><small>Kedai Minuman &amp; Dessert</small></span>
+                        </a>
+                        <div class="auth-footer-outlet">
+                            <strong>Outlet Senopati</strong>
+                            <span>Jl. Senopati No. 42, Jakarta Selatan</span>
+                            <span>Buka Setiap Hari · 08:00–22:00 WIB</span>
+                        </div>
+                        <div class="auth-footer-socials" aria-hidden="true">
+                            <span><span class="material-symbols-outlined">photo_camera</span></span>
+                            <span><span class="material-symbols-outlined">music_note</span></span>
+                            <span><span class="material-symbols-outlined">chat</span></span>
+                        </div>
+                    </section>
+
+                    <section class="auth-footer-column">
+                        <h2>Jelajahi</h2>
+                        <ul>
+                            <li><a href="{{ route('products.index') }}">Menu (Minuman, Dessert)</a></li>
+                            <li><a href="{{ route('home') }}#sorotan-utama">Promo Pilihan</a></li>
+                            <li><a href="{{ route('register') }}">Daftar sebagai Pelanggan</a></li>
+                            <li><a href="{{ route('home') }}#lokasi-outlet">Lokasi Outlet</a></li>
+                        </ul>
+                    </section>
+
+                    <section class="auth-footer-column">
+                        <h2>Bantuan &amp; Pesanan</h2>
+                        <ul>
+                            <li><a href="{{ route('home') }}#lokasi-outlet">Informasi Outlet</a></li>
+                            <li><a href="{{ route('products.index') }}">Cara Memesan</a></li>
+                            <li><a href="{{ route('login') }}">Lacak Pesanan</a></li>
+                            <li><a href="{{ route('login') }}">Bantuan Pelanggan</a></li>
+                        </ul>
+                    </section>
+
+                    <section class="auth-footer-column auth-footer-trust">
+                        <h2>Informasi &amp; Keamanan</h2>
+                        <span class="auth-footer-trust-badge"><span class="material-symbols-outlined" aria-hidden="true">verified</span>Login Google terverifikasi</span>
+                        <p>Pembayaran pada aplikasi demo hanya simulasi.</p>
+                        <p>Pesanan diambil langsung di kasir outlet.</p>
+                    </section>
+                </div>
+
+                <div class="auth-footer-bottom">
+                    <span>© {{ date('Y') }} Lapis &amp; Seduh · Kedai Minuman &amp; Dessert</span>
+                    <div class="auth-language-switch" role="group" aria-label="Pilihan bahasa">
+                        <button type="button" aria-pressed="true">ID</button>
+                        <button type="button" disabled aria-label="Bahasa Inggris belum tersedia">EN</button>
+                    </div>
+                </div>
+            </div>
+        </footer>
     </div>
 @endsection
