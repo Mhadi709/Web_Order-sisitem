@@ -1,0 +1,263 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class OrderFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_catalog_shows_active_products(): void
+    {
+        Product::create([
+            'name' => 'Produk tersedia',
+            'price' => '10000.00',
+            'stock' => 3,
+            'is_active' => true,
+        ]);
+        Product::create([
+            'name' => 'Produk nonaktif',
+            'price' => '20000.00',
+            'stock' => 3,
+            'is_active' => false,
+        ]);
+
+        $this->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('Produk tersedia')
+            ->assertDontSee('Produk nonaktif');
+    }
+
+    public function test_homepage_and_menu_show_the_cafe_catalog(): void
+    {
+        Product::create([
+            'name' => 'Iced Uji Matcha Latte',
+            'category' => 'minuman',
+            'description' => 'Matcha Kyoto dan susu oat dingin.',
+            'image_url' => 'https://example.com/matcha.jpg',
+            'price' => '42000.00',
+            'stock' => 3,
+            'is_active' => true,
+        ]);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Lapis')
+            ->assertSee('Seduh')
+            ->assertSee('Iced Uji Matcha Latte')
+            ->assertSee('data-fallback-placeholder', false);
+
+        $this->get(route('products.index'))
+            ->assertOk()
+            ->assertSee('Menu Minuman')
+            ->assertSee('Iced Uji Matcha Latte');
+    }
+
+    public function test_seeder_backfills_missing_catalog_images_without_overwriting_existing_data(): void
+    {
+        Product::create([
+            'name' => 'Iced Uji Matcha Latte',
+            'category' => 'minuman',
+            'description' => 'Data katalog lama.',
+            'price' => '30000.00',
+            'stock' => 7,
+            'is_active' => true,
+        ]);
+        Product::create([
+            'name' => 'Belgian Dark Choco Iced',
+            'category' => 'minuman',
+            'description' => 'Foto khusus outlet.',
+            'image_url' => 'https://example.com/custom.jpg',
+            'price' => '35000.00',
+            'stock' => 5,
+            'is_active' => true,
+        ]);
+        Product::create([
+            'name' => 'Basque Burnt Cheesecake',
+            'category' => 'dessert',
+            'description' => 'URL desain lama sudah tidak aktif.',
+            'image_url' => 'https://lh3.googleusercontent.com/aida/expired',
+            'price' => '40000.00',
+            'stock' => 3,
+            'is_active' => true,
+        ]);
+
+        $this->seed();
+
+        $this->assertNotEmpty(Product::query()->where('name', 'Iced Uji Matcha Latte')->value('image_url'));
+        $this->assertDatabaseHas('products', [
+            'name' => 'Iced Uji Matcha Latte',
+            'price' => '30000.00',
+            'stock' => 7,
+        ]);
+        $this->assertDatabaseHas('products', [
+            'name' => 'Belgian Dark Choco Iced',
+            'image_url' => 'https://example.com/custom.jpg',
+            'price' => '35000.00',
+            'stock' => 5,
+        ]);
+        $this->assertSame(
+            'https://images.pexels.com/photos/1126359/pexels-photo-1126359.jpeg?auto=compress&cs=tinysrgb&w=1200',
+            Product::query()->where('name', 'Basque Burnt Cheesecake')->value('image_url'),
+        );
+    }
+
+    public function test_registered_customer_can_place_and_pay_for_an_order(): void
+    {
+        $product = Product::create([
+            'name' => 'Kopi',
+            'price' => '12500.00',
+            'stock' => 4,
+            'is_active' => true,
+        ]);
+
+        $this->post(route('register.store'), [
+            'name' => 'Pelanggan Baru',
+            'email' => 'customer@example.com',
+            'phone' => '081234567890',
+            'password' => 'password-aman',
+            'password_confirmation' => 'password-aman',
+        ])->assertRedirect(route('products.index'));
+
+        $this->assertAuthenticated();
+        $this->withSession(['cart' => [$product->id => 2]])
+            ->post(route('checkout.store'), [
+                'phone' => '081234567890',
+            ])
+            ->assertRedirect(route('orders.show', 1));
+
+        $order = Order::query()->with('items')->findOrFail(1);
+        $this->assertSame('25000.00', $order->total_amount);
+        $this->assertSame('pending_payment', $order->status);
+        $this->assertSame('LS-000001', $order->pickup_code);
+        $this->assertSame(2, $product->fresh()->stock);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_name' => 'Kopi',
+            'quantity' => 2,
+            'line_total' => '25000.00',
+        ]);
+
+        $this->post(route('orders.pay', $order))
+            ->assertRedirect(route('orders.show', $order));
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'payment_status' => 'paid',
+            'status' => 'processing',
+        ]);
+    }
+
+    public function test_checkout_rolls_back_if_inventory_is_insufficient(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::create([
+            'name' => 'Produk terbatas',
+            'price' => '5000.00',
+            'stock' => 1,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['cart' => [$product->id => 2]])
+            ->post(route('checkout.store'), [
+                'phone' => '081234567890',
+            ])
+            ->assertSessionHasErrors('cart');
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(1, $product->fresh()->stock);
+    }
+
+    public function test_customer_cannot_open_admin_pages(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('admin.products.index'))
+            ->assertForbidden();
+    }
+
+    public function test_admin_can_cancel_unpaid_order_and_restore_inventory(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $customer = User::factory()->create();
+        $product = Product::create([
+            'name' => 'Produk dipesan',
+            'price' => '7000.00',
+            'stock' => 2,
+            'is_active' => true,
+        ]);
+        $order = Order::create([
+            'user_id' => $customer->id,
+            'total_amount' => '7000.00',
+            'status' => 'pending_payment',
+            'payment_status' => 'pending',
+            'pickup_location' => 'Outlet Senopati, Jakarta Selatan',
+            'phone' => '081200000000',
+        ]);
+        $order->items()->create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 1,
+            'unit_price' => '7000.00',
+            'line_total' => '7000.00',
+        ]);
+        $product->decrement('stock');
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.update', $order), ['status' => 'cancelled'])
+            ->assertRedirect(route('admin.orders.index'));
+
+        $this->assertSame(2, $product->fresh()->stock);
+        $this->assertSame('cancelled', $order->fresh()->status);
+    }
+
+    public function test_admin_can_mark_a_paid_order_ready_for_pickup(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $customer = User::factory()->create();
+        $order = Order::create([
+            'user_id' => $customer->id,
+            'total_amount' => '7000.00',
+            'status' => 'processing',
+            'payment_status' => 'paid',
+            'pickup_location' => 'Outlet Senopati, Jakarta Selatan',
+            'pickup_code' => 'LS-000123',
+            'phone' => '081200000000',
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.update', $order), ['status' => 'ready'])
+            ->assertRedirect(route('admin.orders.index'));
+
+        $this->actingAs($customer)
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('LS-000123')
+            ->assertSee('Kode Pengambilan');
+    }
+
+    public function test_customer_can_update_profile_preferences(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->put(route('profile.update'), [
+                'name' => 'Nadia Putri',
+                'phone' => '081234567890',
+                'sugar_preference' => 'less',
+            ])
+            ->assertRedirect(route('profile.show'));
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'name' => 'Nadia Putri',
+            'phone' => '081234567890',
+            'sugar_preference' => 'less',
+        ]);
+    }
+}
