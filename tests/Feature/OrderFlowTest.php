@@ -6,6 +6,9 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
+use Laravel\Socialite\Two\User as GoogleUser;
 use Tests\TestCase;
 
 class OrderFlowTest extends TestCase
@@ -72,17 +75,109 @@ class OrderFlowTest extends TestCase
 
         $this->get(route('login'))
             ->assertOk()
-            ->assertSee('Masuk ke Akun');
+            ->assertSee('Masuk ke Akun')
+            ->assertSee('Masuk dengan Google')
+            ->assertDontSee('class="auth-label"', false);
 
         $this->get(route('register'))
             ->assertOk()
-            ->assertSee('Buat akun pelanggan baru');
+            ->assertSee('Buat akun pelanggan baru')
+            ->assertSee('Lanjutkan dengan Google');
 
         $this->get(route('products.show', $product))
             ->assertOk()
             ->assertSee('Iced Uji Matcha Latte')
             ->assertSee('Minuman')
             ->assertSee('Masuk untuk Memesan');
+    }
+
+    public function test_google_login_redirects_to_login_when_oauth_is_not_configured(): void
+    {
+        $this->get(route('login.google'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('google');
+    }
+
+    public function test_google_login_redirects_to_the_google_provider_when_configured(): void
+    {
+        config([
+            'services.google.client_id' => 'google-client-id',
+            'services.google.client_secret' => 'google-client-secret',
+            'services.google.redirect' => 'http://localhost/auth/google/callback',
+        ]);
+        Socialite::fake('google');
+
+        $this->get(route('login.google'))
+            ->assertRedirect('https://socialite.fake/google/authorize');
+    }
+
+    public function test_google_callback_creates_a_verified_customer_for_a_verified_email(): void
+    {
+        Socialite::fake('google', GoogleUser::fake([
+            'name' => 'Nadia Google',
+            'email' => 'nadia@example.com',
+            'email_verified' => true,
+        ]));
+
+        $this->get(route('login.google.callback', ['code' => 'google-code']))
+            ->assertRedirect(route('products.index'));
+
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', [
+            'name' => 'Nadia Google',
+            'email' => 'nadia@example.com',
+            'role' => 'customer',
+        ]);
+        $this->assertNotNull(User::query()->where('email', 'nadia@example.com')->value('email_verified_at'));
+    }
+
+    public function test_google_callback_does_not_create_an_account_for_an_unverified_email(): void
+    {
+        Socialite::fake('google', GoogleUser::fake([
+            'email' => 'unverified@example.com',
+            'email_verified' => false,
+        ]));
+
+        $this->get(route('login.google.callback', ['code' => 'google-code']))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('google');
+
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users', ['email' => 'unverified@example.com']);
+    }
+
+    public function test_google_callback_preserves_existing_account_role(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'Admin@example.com',
+            'role' => 'admin',
+            'email_verified_at' => null,
+        ]);
+        Socialite::fake('google', GoogleUser::fake([
+            'email' => 'admin@example.com',
+            'email_verified' => true,
+        ]));
+
+        $this->get(route('login.google.callback', ['code' => 'google-code']))
+            ->assertRedirect(route('products.index'));
+
+        $this->assertAuthenticatedAs($admin);
+        $this->assertDatabaseHas('users', [
+            'id' => $admin->id,
+            'role' => 'admin',
+        ]);
+        $this->assertNotNull($admin->fresh()->email_verified_at);
+    }
+
+    public function test_google_callback_returns_a_login_error_when_the_oauth_state_is_invalid(): void
+    {
+        Socialite::fake('google', fn () => throw new InvalidStateException);
+
+        $this->get(route('login.google.callback', ['code' => 'google-code']))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('google');
+
+        $this->assertGuest();
     }
 
     public function test_seeder_backfills_missing_catalog_images_without_overwriting_existing_data(): void

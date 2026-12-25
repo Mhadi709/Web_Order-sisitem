@@ -37,7 +37,6 @@
                             <button type="button" role="tab" id="auth-tab-login" aria-controls="auth-panel-login" data-auth-tab="masuk" @if ($activeTab === 'masuk') aria-selected="true" @else aria-selected="false" @endif>Masuk</button>
                             <button type="button" role="tab" id="auth-tab-register" aria-controls="auth-panel-register" data-auth-tab="daftar" @if ($activeTab === 'daftar') aria-selected="true" @else aria-selected="false" @endif>Daftar Baru</button>
                         </div>
-                        <span class="auth-label">Akun Pelanggan</span>
                     </div>
 
                     @if ($errors->any())
@@ -68,6 +67,11 @@
                             <label class="check-line"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label>
                             <button class="button button-primary button-wide" type="submit">Masuk ke Akun</button>
                         </form>
+                        <div class="auth-divider"><span>atau lanjutkan dengan</span></div>
+                        <a class="button button-google button-wide" href="{{ route('login.google') }}">
+                            <span class="google-mark" aria-hidden="true">G</span>
+                            Masuk dengan Google
+                        </a>
                         <p class="auth-switch-hint">Belum punya akun? <button type="button" data-auth-tab="daftar">Daftar baru</button></p>
                     </section>
 
@@ -97,6 +101,11 @@
                             <input id="register-password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" required>
                             <button class="button button-primary button-wide" type="submit">Buat Akun Pelanggan</button>
                         </form>
+                        <div class="auth-divider"><span>atau daftar dengan</span></div>
+                        <a class="button button-google button-wide" href="{{ route('login.google') }}">
+                            <span class="google-mark" aria-hidden="true">G</span>
+                            Lanjutkan dengan Google
+                        </a>
                         <p class="auth-switch-hint">Sudah punya akun? <button type="button" data-auth-tab="masuk">Masuk</button></p>
                     </section>
                 </section>

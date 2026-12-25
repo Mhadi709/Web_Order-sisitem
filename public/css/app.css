@@ -522,6 +522,11 @@ td small { display: block; margin-top: 3px; color: var(--ink-muted); font-size: 
 .auth-label { padding: 5px 9px; border: 1px solid var(--outline); border-radius: 999px; font-size: 10px; }
 .design-form { gap: 8px; }
 .design-form > label:not(.check-line) { margin-top: 3px; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 15px 0 11px; color: var(--ink-muted); font-size: 11px; }
+.auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: var(--outline); content: ""; }
+.button-google { border-color: var(--outline-strong); color: var(--ink); background: var(--surface-card); }
+.button-google:hover { border-color: var(--primary); color: var(--primary); background: #f9fbf8; }
+.google-mark { width: 21px; height: 21px; display: inline-grid; place-items: center; border: 1px solid #dadce0; border-radius: 50%; color: #4285f4; background: #fff; font: 700 15px Arial, sans-serif; }
 .input-with-icon { position: relative; display: flex; align-items: center; }
 .input-with-icon > .material-symbols-outlined { position: absolute; left: 12px; color: var(--ink-muted); font-size: 18px; pointer-events: none; }
 .input-with-icon input { padding-right: 42px; padding-left: 40px; }

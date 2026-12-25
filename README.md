@@ -14,6 +14,7 @@ Aplikasi pemesanan kafe berbasis Laravel untuk Lapis & Seduh. Pelanggan dapat me
 - Halaman beranda dan katalog menu minuman serta dessert.
 - Detail produk, kategori, stok, dan keranjang belanja.
 - Registrasi, login, profil pelanggan, nomor telepon, serta preferensi gula.
+- Login dan pendaftaran pelanggan melalui Google OAuth (memerlukan kredensial OAuth di `.env`).
 - Checkout dengan pembayaran simulasi dan pilihan ambil di Outlet Senopati.
 - Pelacakan pesanan dengan kode pengambilan; admin dapat memperbarui status pesanan.
 - Halaman admin untuk mengelola produk dan pesanan.
@@ -44,6 +45,7 @@ Foto beranda, katalog, profil, dan detail produk berasal dari gambar yang tertan
    ```sql
    CREATE DATABASE laravel_order CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
+   Untuk login Google, buat OAuth Client ID tipe Web di Google Cloud Console. Masukkan `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` ke `.env`, lalu daftarkan URI yang sama dengan `GOOGLE_REDIRECT_URI` (secara default `${APP_URL}/auth/google/callback`) sebagai Authorized redirect URI. Pastikan host dan port sama dengan alamat yang digunakan saat membuka aplikasi.
 4. Siapkan key, skema, dan data contoh:
 
    ```powershell
