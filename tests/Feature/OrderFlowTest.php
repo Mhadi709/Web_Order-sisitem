@@ -58,6 +58,33 @@ class OrderFlowTest extends TestCase
             ->assertSee('Iced Uji Matcha Latte');
     }
 
+    public function test_authentication_and_product_detail_pages_render(): void
+    {
+        $product = Product::create([
+            'name' => 'Iced Uji Matcha Latte',
+            'category' => 'minuman',
+            'description' => 'Matcha Kyoto dan susu oat dingin.',
+            'image_url' => '/images/design/iced-uji-matcha-latte.jpg',
+            'price' => '42000.00',
+            'stock' => 3,
+            'is_active' => true,
+        ]);
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Masuk ke Akun');
+
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('Buat akun pelanggan baru');
+
+        $this->get(route('products.show', $product))
+            ->assertOk()
+            ->assertSee('Iced Uji Matcha Latte')
+            ->assertSee('Minuman')
+            ->assertSee('Masuk untuk Memesan');
+    }
+
     public function test_seeder_backfills_missing_catalog_images_without_overwriting_existing_data(): void
     {
         Product::create([
@@ -102,8 +129,24 @@ class OrderFlowTest extends TestCase
             'stock' => 5,
         ]);
         $this->assertSame(
-            'https://images.pexels.com/photos/1126359/pexels-photo-1126359.jpeg?auto=compress&cs=tinysrgb&w=1200',
+            '/images/design/basque-burnt-cheesecake.jpg',
             Product::query()->where('name', 'Basque Burnt Cheesecake')->value('image_url'),
+        );
+    }
+
+    public function test_legacy_catalog_image_urls_resolve_to_design_assets(): void
+    {
+        $product = Product::create([
+            'name' => 'Basque Burnt Cheesecake',
+            'image_url' => 'https://images.pexels.com/photos/1126359/pexels-photo-1126359.jpeg',
+            'price' => '52000.00',
+            'stock' => 3,
+            'is_active' => true,
+        ]);
+
+        $this->assertSame(
+            asset('images/design/basque-burnt-cheesecake.jpg'),
+            $product->imageSource(),
         );
     }
 
@@ -179,6 +222,28 @@ class OrderFlowTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('admin.products.index'))
             ->assertForbidden();
+    }
+
+    public function test_admin_can_create_product_with_local_design_image_path(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Matcha Baru',
+                'category' => 'minuman',
+                'description' => 'Matcha Uji dan susu oat.',
+                'image_url' => '/images/design/iced-uji-matcha-latte.jpg',
+                'price' => '42000',
+                'stock' => 4,
+                'is_active' => true,
+            ])
+            ->assertRedirect(route('admin.products.index'));
+
+        $this->assertDatabaseHas('products', [
+            'name' => 'Matcha Baru',
+            'image_url' => '/images/design/iced-uji-matcha-latte.jpg',
+        ]);
     }
 
     public function test_admin_can_cancel_unpaid_order_and_restore_inventory(): void

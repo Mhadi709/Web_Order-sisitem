@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Masuk & Daftar')
+@section('title', 'Masuk & Daftar Pelanggan')
 
 @section('auth-content')
     <div class="auth-shell">
@@ -8,33 +8,32 @@
             <div class="auth-hero-copy">
                 <span class="design-badge"><span class="material-symbols-outlined" aria-hidden="true">eco</span>Pesan Online &amp; Ambil di Kasir</span>
                 <h1>Seduhan matcha &amp; dessert hangat, siap tanpa antre.</h1>
-                <p>Masuk atau daftar untuk memilih racikan favorit, membayar secara praktis, dan memantau kode pengambilan pesanan Anda.</p>
+                <p>Masuk atau daftar akun pelanggan untuk memilih minuman signature, bayar praktis, dan pantau kode pengambilan pesanan Anda.</p>
             </div>
-            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBbC0MqiSCVFhaurkEq9GVzkKlufdHWyUG6PTBa0pK6cp2HvcNtibRNMGGpVEdXBi5kxZCMp71hKgvmh-1QtZzfBYJLp86t-0hBAA7e4Ovnaokpu5h7yQIpLxkamIZMzsD8VsMsFfWRH5tsPoXuPdOqnPfWOCsg391MMReIonntdrbwz5QUcMJNH8mCPGBFtNIr4gS_hrZfQvyL7oT83fGK-J1H2VVBozBkMx0ARY24t-lXNcijrrG_1KXqs7Y8" alt="Minuman matcha dan dessert artisan di meja kedai" class="auth-hero-image">
+            <img src="{{ asset('images/design/hero-artisan-table.jpg') }}" alt="Iced ceremonial matcha latte, minuman cokelat artisan, dan Basque burnt cheesecake di atas meja linen" class="auth-hero-image">
         </section>
 
         <main class="auth-main">
             <div class="auth-columns">
                 <aside class="auth-benefits">
-                    <p class="eyebrow">LEBIH MUDAH, LEBIH NIKMAT</p>
                     <h2>Kenapa daftar di Lapis &amp; Seduh?</h2>
                     <article class="benefit-item">
-                        <span class="benefit-icon material-symbols-outlined" aria-hidden="true">schedule</span>
-                        <div><h3>Pesan Tanpa Antre</h3><p>Pilih menu dan selesaikan pesanan sebelum tiba di outlet.</p></div>
-                    </article>
-                    <article class="benefit-item">
                         <span class="benefit-icon material-symbols-outlined" aria-hidden="true">qr_code_2</span>
-                        <div><h3>Ambil dengan Kode</h3><p>Pantau status pesanan dan tunjukkan kode pengambilan kepada kasir.</p></div>
+                        <div><h3>Kode Pengambilan Otomatis</h3><p>Kode unik muncul saat pesanan siap untuk ditunjukkan kepada kasir.</p></div>
                     </article>
                     <article class="benefit-item">
-                        <span class="benefit-icon material-symbols-outlined" aria-hidden="true">loyalty</span>
-                        <div><h3>Preferensi Tersimpan</h3><p>Gunakan profil untuk menyimpan kontak dan preferensi minuman.</p></div>
+                        <span class="benefit-icon material-symbols-outlined" aria-hidden="true">notifications_active</span>
+                        <div><h3>Lacak Status Pesanan</h3><p>Pantau pesanan sejak dikonfirmasi hingga siap diambil di outlet.</p></div>
+                    </article>
+                    <article class="benefit-item">
+                        <span class="benefit-icon material-symbols-outlined" aria-hidden="true">tune</span>
+                        <div><h3>Preferensi Tersimpan</h3><p>Simpan nomor WhatsApp dan pilihan takaran gula di profil Anda.</p></div>
                     </article>
                 </aside>
 
                 <section class="auth-card">
                     <div class="auth-card-top">
-                        <div class="auth-tabs" role="tablist" aria-label="Mode autentikasi">
+                        <div class="auth-tabs" role="tablist" aria-label="Mode autentikasi pelanggan">
                             <button type="button" role="tab" id="auth-tab-login" aria-controls="auth-panel-login" data-auth-tab="masuk" @if ($activeTab === 'masuk') aria-selected="true" @else aria-selected="false" @endif>Masuk</button>
                             <button type="button" role="tab" id="auth-tab-register" aria-controls="auth-panel-register" data-auth-tab="daftar" @if ($activeTab === 'daftar') aria-selected="true" @else aria-selected="false" @endif>Daftar Baru</button>
                         </div>
@@ -56,9 +55,16 @@
                         <form action="{{ route('login.store') }}" method="POST" class="design-form">
                             @csrf
                             <label for="login-email">Alamat email</label>
-                            <input id="login-email" name="email" type="email" value="{{ old('email') }}" placeholder="nama@email.com" autocomplete="email" required autofocus>
+                            <div class="input-with-icon">
+                                <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+                                <input id="login-email" name="email" type="email" value="{{ old('email') }}" placeholder="nama@email.com" autocomplete="email" required autofocus>
+                            </div>
                             <label for="login-password">Kata sandi</label>
-                            <input id="login-password" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" required>
+                            <div class="input-with-icon">
+                                <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                                <input id="login-password" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" required>
+                                <button type="button" class="password-toggle" aria-label="Tampilkan kata sandi" data-password-toggle="login-password"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                            </div>
                             <label class="check-line"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label>
                             <button class="button button-primary button-wide" type="submit">Masuk ke Akun</button>
                         </form>
@@ -68,18 +74,25 @@
                     <section id="auth-panel-register" role="tabpanel" aria-labelledby="auth-tab-register" data-auth-panel="daftar" @if ($activeTab !== 'daftar') hidden @endif>
                         <header class="auth-panel-heading">
                             <h2>Buat akun pelanggan baru</h2>
-                            <p>Isi data berikut untuk mulai memesan.</p>
+                            <p>Lengkapi data diri untuk mulai memesan.</p>
                         </header>
                         <form action="{{ route('register.store') }}" method="POST" class="design-form">
                             @csrf
-                            <label for="register-name">Nama lengkap</label>
-                            <input id="register-name" name="name" type="text" value="{{ old('name') }}" placeholder="Contoh: Nadia Putri" autocomplete="name" maxlength="120" required>
-                            <label for="register-phone">Nomor WhatsApp</label>
-                            <input id="register-phone" name="phone" type="tel" value="{{ old('phone') }}" placeholder="0812-3456-7890" autocomplete="tel" maxlength="30" required>
+                            <div class="auth-register-grid">
+                            <div class="auth-register-field"><label for="register-name">Nama lengkap</label><input id="register-name" name="name" type="text" value="{{ old('name') }}" placeholder="Contoh: Nadia Putri" autocomplete="name" maxlength="120" required></div>
+                            <div class="auth-register-field"><label for="register-phone">Nomor WhatsApp</label><input id="register-phone" name="phone" type="tel" value="{{ old('phone') }}" placeholder="0812-3456-7890" autocomplete="tel" maxlength="30" required></div>
+                            </div>
                             <label for="register-email">Alamat email</label>
-                            <input id="register-email" name="email" type="email" value="{{ old('email') }}" placeholder="nama@email.com" autocomplete="email" required>
+                            <div class="input-with-icon">
+                                <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+                                <input id="register-email" name="email" type="email" value="{{ old('email') }}" placeholder="nama@email.com" autocomplete="email" required>
+                            </div>
                             <label for="register-password">Buat kata sandi</label>
-                            <input id="register-password" name="password" type="password" placeholder="Minimal 8 karakter" autocomplete="new-password" required>
+                            <div class="input-with-icon">
+                                <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                                <input id="register-password" name="password" type="password" placeholder="Minimal 8 karakter" autocomplete="new-password" required>
+                                <button type="button" class="password-toggle" aria-label="Tampilkan kata sandi" data-password-toggle="register-password"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                            </div>
                             <label for="register-password-confirmation">Ulangi kata sandi</label>
                             <input id="register-password-confirmation" name="password_confirmation" type="password" autocomplete="new-password" required>
                             <button class="button button-primary button-wide" type="submit">Buat Akun Pelanggan</button>

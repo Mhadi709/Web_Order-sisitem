@@ -13,8 +13,8 @@ class LandingController extends Controller
         $products = Product::query()
             ->where('is_active', true)
             ->where('stock', '>', 0)
-            ->latest()
-            ->limit(8)
+            ->orderBy('id')
+            ->limit($request->user() ? 8 : 4)
             ->get();
         $latestOrder = $request->user()?->orders()->latest()->first();
 

@@ -14,10 +14,10 @@
                     @foreach ($items as $item)
                         <article class="cart-row">
                             <a class="cart-photo" href="{{ route('products.show', $item['product']) }}">
-                                @if ($item['product']->image_url)
-                                    <img src="{{ $item['product']->image_url }}" alt="{{ $item['product']->name }}" data-fallback-image>
+                                @if ($item['product']->imageSource())
+                                    <img src="{{ $item['product']->imageSource() }}" alt="{{ $item['product']->name }}" data-fallback-image>
                                 @endif
-                                <span class="photo-placeholder material-symbols-outlined" aria-hidden="true" data-fallback-placeholder @if ($item['product']->image_url) hidden @endif>{{ $item['product']->category === 'dessert' ? 'cake' : 'local_cafe' }}</span>
+                                <span class="photo-placeholder material-symbols-outlined" aria-hidden="true" data-fallback-placeholder @if ($item['product']->imageSource()) hidden @endif>{{ $item['product']->category === 'dessert' ? 'cake' : 'local_cafe' }}</span>
                             </a>
                             <div class="cart-row-info"><a href="{{ route('products.show', $item['product']) }}"><strong>{{ $item['product']->name }}</strong></a><span>{{ 'Rp '.number_format((float) $item['product']->price, 0, ',', '.') }} / item</span><b>{{ 'Rp '.number_format($item['line_total'], 0, ',', '.') }}</b></div>
                             <div class="cart-row-actions">

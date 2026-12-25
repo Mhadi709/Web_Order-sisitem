@@ -12,23 +12,25 @@
 </head>
 <body class="site-shell">
     <header class="site-header">
-        <div class="header-inner">
+        <div class="header-inner {{ request()->routeIs('login', 'register') ? 'auth-header-inner' : '' }}">
             <a class="brand" href="{{ route('home') }}">
                 <span class="brand-mark"><span class="material-symbols-outlined" aria-hidden="true">local_cafe</span></span>
                 <span>Lapis <span class="brand-amp">&amp;</span> Seduh</span>
             </a>
-            <div class="header-actions">
-                @auth
-                    <a class="header-cart" href="{{ route('cart.show') }}">
-                        <span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
-                        <span>Keranjang ({{ array_sum(session('cart', [])) }})</span>
-                    </a>
-                @endauth
-                <button class="menu-toggle" type="button" aria-label="Buka menu navigasi" aria-controls="site-drawer" aria-expanded="false" data-drawer-toggle>
-                    <span class="material-symbols-outlined" aria-hidden="true">menu</span>
-                    <span>Menu</span>
-                </button>
-            </div>
+            @unless (request()->routeIs('login', 'register'))
+                <div class="header-actions">
+                    @auth
+                        <a class="header-cart" href="{{ route('products.index') }}#keranjang-bayar">
+                            <span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
+                            <span>Keranjang ({{ array_sum(session('cart', [])) }})</span>
+                        </a>
+                    @endauth
+                    <button class="menu-toggle" type="button" aria-label="Buka menu navigasi" aria-controls="site-drawer" aria-expanded="false" data-drawer-toggle>
+                        <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+                        <span>Menu</span>
+                    </button>
+                </div>
+            @endunless
         </div>
     </header>
 
@@ -56,11 +58,11 @@
             </button>
         </div>
         <nav class="drawer-nav" aria-label="Navigasi situs">
-            <a href="{{ route('home') }}"><span class="material-symbols-outlined" aria-hidden="true">home</span>Beranda</a>
-            <a href="{{ route('products.index') }}"><span class="material-symbols-outlined" aria-hidden="true">restaurant_menu</span>Menu &amp; Pembayaran</a>
+            <a href="{{ route('home') }}" @class(['is-active' => request()->routeIs('home')]) @if (request()->routeIs('home')) aria-current="page" @endif><span class="material-symbols-outlined" aria-hidden="true">home</span>Beranda</a>
+            <a href="{{ route('products.index') }}" @class(['is-active' => request()->routeIs('products.*', 'cart.*', 'checkout.*')]) @if (request()->routeIs('products.*', 'cart.*', 'checkout.*')) aria-current="page" @endif><span class="material-symbols-outlined" aria-hidden="true">restaurant_menu</span>Menu &amp; Pembayaran</a>
             @auth
-                <a href="{{ route('orders.index') }}"><span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>Lacak Pesanan</a>
-                <a href="{{ route('profile.show') }}"><span class="material-symbols-outlined" aria-hidden="true">person</span>Profil Saya</a>
+                <a href="{{ route('orders.index') }}" @class(['is-active' => request()->routeIs('orders.*')]) @if (request()->routeIs('orders.*')) aria-current="page" @endif><span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>Lacak Pesanan</a>
+                <a href="{{ route('profile.show') }}" @class(['is-active' => request()->routeIs('profile.*')]) @if (request()->routeIs('profile.*')) aria-current="page" @endif><span class="material-symbols-outlined" aria-hidden="true">person</span>Profil Saya</a>
                 @if (auth()->user()->isAdmin())
                     <a href="{{ route('admin.products.index') }}"><span class="material-symbols-outlined" aria-hidden="true">dashboard</span>Admin</a>
                 @endif

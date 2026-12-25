@@ -21,8 +21,8 @@
             </select>
             <label for="description">Deskripsi</label>
             <textarea id="description" name="description" rows="4" maxlength="5000">{{ old('description', $product->description) }}</textarea>
-            <label for="image_url">URL foto menu (opsional)</label>
-            <input id="image_url" name="image_url" type="url" value="{{ old('image_url', $product->image_url) }}" maxlength="2048" placeholder="https://...">
+            <label for="image_url">URL atau path foto menu (opsional)</label>
+            <input id="image_url" name="image_url" type="text" value="{{ old('image_url', $product->image_url) }}" maxlength="2048" placeholder="https://... atau /images/design/...jpg">
             <div class="form-grid">
                 <div class="stack-form">
                     <label for="price">Harga (Rp)</label>

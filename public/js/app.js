@@ -127,6 +127,70 @@
         });
     });
 
+    document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const input = document.getElementById(button.dataset.passwordToggle);
+
+            if (!(input instanceof HTMLInputElement)) return;
+
+            const showPassword = input.type === 'password';
+            input.type = showPassword ? 'text' : 'password';
+            button.setAttribute('aria-label', showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+            button.querySelector('.material-symbols-outlined')?.replaceChildren(
+                document.createTextNode(showPassword ? 'visibility_off' : 'visibility'),
+            );
+        });
+    });
+
+    document.querySelectorAll('[data-product-order]').forEach((form) => {
+        const quantity = form.querySelector('[data-quantity-input]');
+        const total = form.querySelector('[data-order-total]');
+        const unitPrice = Number(form.dataset.unitPrice);
+
+        if (!(quantity instanceof HTMLInputElement) || !(total instanceof HTMLElement) || !Number.isFinite(unitPrice)) return;
+
+        const updateTotal = () => {
+            const value = Number.parseInt(quantity.value, 10);
+            const safeQuantity = Number.isFinite(value) ? Math.min(20, Math.max(1, value)) : 1;
+            quantity.value = String(safeQuantity);
+            total.textContent = `Rp ${new Intl.NumberFormat('id-ID').format(unitPrice * safeQuantity)}`;
+        };
+
+        quantity.addEventListener('input', updateTotal);
+        quantity.addEventListener('change', updateTotal);
+        form.querySelectorAll('[data-quantity-step]').forEach((button) => {
+            button.addEventListener('click', () => {
+                quantity.value = String(Number.parseInt(quantity.value, 10) + Number(button.dataset.quantityStep));
+                updateTotal();
+            });
+        });
+        updateTotal();
+    });
+
+    const galleryMain = document.querySelector('[data-product-gallery-main]');
+
+    if (galleryMain instanceof HTMLImageElement) {
+        document.querySelectorAll('[data-gallery-image]').forEach((thumbnail) => {
+            thumbnail.addEventListener('click', () => {
+                galleryMain.src = thumbnail.dataset.galleryImage;
+                galleryMain.alt = thumbnail.dataset.galleryAlt || '';
+                document.querySelectorAll('[data-gallery-image]').forEach((item) => {
+                    const selected = item === thumbnail;
+                    item.classList.toggle('is-selected', selected);
+                    item.setAttribute('aria-pressed', String(selected));
+                });
+            });
+        });
+    }
+
+    document.querySelectorAll('.profile-nav a[href^="#"]').forEach((link) => {
+        link.addEventListener('click', () => {
+            document.querySelectorAll('.profile-nav a[href^="#"]').forEach((item) => {
+                item.classList.toggle('is-active', item === link);
+            });
+        });
+    });
+
     document.querySelectorAll('[data-fallback-image]').forEach((image) => {
         const showPlaceholder = () => {
             image.hidden = true;

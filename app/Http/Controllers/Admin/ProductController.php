@@ -54,7 +54,25 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:180'],
             'category' => ['required', 'in:minuman,dessert'],
             'description' => ['nullable', 'string', 'max:5000'],
-            'image_url' => ['nullable', 'url', 'max:2048'],
+            'image_url' => [
+                'nullable',
+                'string',
+                'max:2048',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+
+                    $scheme = parse_url($value, PHP_URL_SCHEME);
+                    $isPublicUrl = in_array($scheme, ['http', 'https'], true)
+                        && filter_var($value, FILTER_VALIDATE_URL);
+                    $isDesignAsset = preg_match('#^/images/design/[a-z0-9-]+\.jpg$#i', $value) === 1;
+
+                    if (! $isPublicUrl && ! $isDesignAsset) {
+                        $fail('Masukkan URL gambar publik atau path foto dari desain kafe.');
+                    }
+                },
+            ],
             'price' => ['required', 'numeric', 'gt:0', 'max:99999999.99'],
             'stock' => ['required', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],

@@ -6,7 +6,7 @@
     <div class="profile-page">
         <aside class="profile-sidebar-card">
             <div class="profile-identity">
-                <span class="profile-avatar">{{ str($user->name)->substr(0, 1)->upper() }}</span>
+                <span class="profile-avatar"><img src="{{ asset('images/design/customer-avatar.jpg') }}" alt="Foto profil pelanggan"></span>
                 <div><h1>{{ $user->name }}</h1><p>{{ $user->email }}</p><span class="member-badge"><span class="material-symbols-outlined" aria-hidden="true">verified</span>Akun Pelanggan</span></div>
             </div>
             <nav class="profile-nav" aria-label="Navigasi profil">

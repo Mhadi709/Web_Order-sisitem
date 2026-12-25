@@ -13,7 +13,7 @@ class ProductController extends Controller
         $products = Product::query()
             ->where('is_active', true)
             ->where('stock', '>', 0)
-            ->latest()
+            ->orderBy('id')
             ->paginate(12);
         $cart = $request->session()->get('cart', []);
         $cartProducts = Product::query()->whereIn('id', array_keys($cart))->get()->keyBy('id');

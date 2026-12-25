@@ -20,7 +20,7 @@ Aplikasi pemesanan kafe berbasis Laravel untuk Lapis & Seduh. Pelanggan dapat me
 
 Urutan status pesanan: menunggu pembayaran, diproses, siap diambil, lalu selesai. Pembayaran pada aplikasi ini hanya simulasi lokal.
 
-Foto contoh menggunakan URL gambar publik dari Pexels dan perlu koneksi internet. Foto produk disimpan pada kolom `image_url` dan dapat diubah dari halaman admin. Setelah memperbarui data contoh, jalankan `php artisan db:seed`; URL lama dari mockup akan diganti, sedangkan URL foto khusus yang sudah diatur tetap dipertahankan.
+Foto beranda, katalog, profil, dan detail produk berasal dari gambar yang tertanam pada desain referensi dan disimpan sebagai aset lokal di `public/images/design/`; tidak perlu memuat foto produk dari layanan eksternal. Untuk menyelaraskan katalog pada database yang sudah ada, jalankan `php artisan db:seed`. URL gambar khusus yang sudah Anda atur tetap dipertahankan. Foto produk dapat diatur dari halaman admin menggunakan URL publik atau path aset lokal, misalnya `/images/design/iced-uji-matcha-latte.jpg`.
 
 ## Menjalankan aplikasi
 
