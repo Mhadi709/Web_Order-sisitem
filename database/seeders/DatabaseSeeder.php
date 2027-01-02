@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -104,6 +105,19 @@ class DatabaseSeeder extends Seeder
                     'description' => $product['description'],
                 ]);
             }
+        }
+
+        $matchaCrepe = Product::query()->where('name', 'Matcha Mille Crepe')->first();
+
+        if ($matchaCrepe) {
+            ProductVariant::query()->firstOrCreate(
+                ['product_id' => $matchaCrepe->id, 'name' => '1 Slice'],
+                ['price' => '58000.00', 'stock' => $matchaCrepe->stock, 'is_active' => true],
+            );
+            ProductVariant::query()->firstOrCreate(
+                ['product_id' => $matchaCrepe->id, 'name' => 'Whole Cake (6 inch)'],
+                ['price' => '390000.00', 'stock' => $matchaCrepe->stock, 'is_active' => true],
+            );
         }
     }
 }

@@ -29,6 +29,27 @@
     document.querySelector('[data-drawer-close]')?.addEventListener('click', () => setDrawerOpen(false));
     backdrop?.addEventListener('click', () => setDrawerOpen(false));
 
+    document.querySelectorAll('[data-outlet-modal], [data-review-modal]').forEach((modal) => {
+        let opener = null;
+        const openers = modal.matches('[data-outlet-modal]')
+            ? document.querySelectorAll('[data-outlet-open]')
+            : document.querySelectorAll('[data-review-open]');
+
+        openers.forEach((button) => {
+            button.addEventListener('click', () => {
+                opener = button;
+                modal.showModal();
+                modal.querySelector('[data-modal-close]')?.focus();
+            });
+        });
+
+        modal.querySelector('[data-modal-close]')?.addEventListener('click', () => modal.close());
+        modal.addEventListener('click', (event) => {
+            if (event.target === modal) modal.close();
+        });
+        modal.addEventListener('close', () => opener?.focus());
+    });
+
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && drawer?.classList.contains('is-open')) {
             setDrawerOpen(false);
@@ -120,9 +141,13 @@
 
             try {
                 await navigator.clipboard.writeText(code);
-                button.querySelector('[data-copy-label]')?.replaceChildren(document.createTextNode('Kode berhasil disalin'));
+                button.querySelector('[data-copy-label]')?.replaceChildren(
+                    document.createTextNode(button.dataset.copiedLabel || 'Kode berhasil disalin'),
+                );
             } catch {
-                button.querySelector('[data-copy-label]')?.replaceChildren(document.createTextNode(`Salin manual: ${code}`));
+                button.querySelector('[data-copy-label]')?.replaceChildren(
+                    document.createTextNode(`${button.dataset.copyFallbackLabel || 'Salin manual'}: ${code}`),
+                );
             }
         });
     });
@@ -135,7 +160,10 @@
 
             const showPassword = input.type === 'password';
             input.type = showPassword ? 'text' : 'password';
-            button.setAttribute('aria-label', showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+            button.setAttribute(
+                'aria-label',
+                showPassword ? button.dataset.labelHide || 'Sembunyikan kata sandi' : button.dataset.labelShow || 'Tampilkan kata sandi',
+            );
             button.querySelector('.material-symbols-outlined')?.replaceChildren(
                 document.createTextNode(showPassword ? 'visibility_off' : 'visibility'),
             );
@@ -145,14 +173,23 @@
     document.querySelectorAll('[data-product-order]').forEach((form) => {
         const quantity = form.querySelector('[data-quantity-input]');
         const total = form.querySelector('[data-order-total]');
-        const unitPrice = Number(form.dataset.unitPrice);
+        const priceValue = form.querySelector('[data-price-value]');
+        const variantInput = form.querySelector('[data-selected-variant]');
+        const sugarInput = form.querySelector('[data-selected-sugar]');
+        const submitButton = form.querySelector('[type="submit"]');
+        let unitPrice = Number(form.dataset.unitPrice);
 
         if (!(quantity instanceof HTMLInputElement) || !(total instanceof HTMLElement) || !Number.isFinite(unitPrice)) return;
 
         const updateTotal = () => {
             const value = Number.parseInt(quantity.value, 10);
-            const safeQuantity = Number.isFinite(value) ? Math.min(20, Math.max(1, value)) : 1;
+            const maxQuantity = Math.min(20, Number(form.dataset.maxQuantity) || 0);
+            const safeQuantity = maxQuantity > 0 && Number.isFinite(value)
+                ? Math.min(maxQuantity, Math.max(1, value))
+                : 1;
             quantity.value = String(safeQuantity);
+            quantity.max = String(Math.max(1, maxQuantity));
+            if (submitButton instanceof HTMLButtonElement) submitButton.disabled = maxQuantity < 1;
             total.textContent = `Rp ${new Intl.NumberFormat('id-ID').format(unitPrice * safeQuantity)}`;
         };
 
@@ -164,22 +201,72 @@
                 updateTotal();
             });
         });
+
+        form.querySelectorAll('[data-variant-option]').forEach((button) => {
+            button.addEventListener('click', () => {
+                unitPrice = Number(button.dataset.variantPrice);
+                form.dataset.maxQuantity = button.dataset.variantStock || '0';
+                if (variantInput instanceof HTMLInputElement) variantInput.value = button.dataset.variantId || '';
+                form.querySelectorAll('[data-variant-option]').forEach((option) => {
+                    const selected = option === button;
+                    option.classList.toggle('is-selected', selected);
+                    option.setAttribute('aria-pressed', String(selected));
+                });
+                if (priceValue instanceof HTMLElement) {
+                    priceValue.textContent = new Intl.NumberFormat('id-ID').format(unitPrice);
+                }
+                updateTotal();
+            });
+        });
+
+        form.querySelectorAll('[data-sugar-option]').forEach((button) => {
+            button.addEventListener('click', () => {
+                if (sugarInput instanceof HTMLInputElement) sugarInput.value = button.dataset.sugarLevel || 'normal';
+                form.querySelectorAll('[data-sugar-option]').forEach((option) => {
+                    const selected = option === button;
+                    option.classList.toggle('is-selected', selected);
+                    option.setAttribute('aria-pressed', String(selected));
+                });
+            });
+        });
+
         updateTotal();
     });
 
     const galleryMain = document.querySelector('[data-product-gallery-main]');
 
     if (galleryMain instanceof HTMLImageElement) {
-        document.querySelectorAll('[data-gallery-image]').forEach((thumbnail) => {
-            thumbnail.addEventListener('click', () => {
-                galleryMain.src = thumbnail.dataset.galleryImage;
-                galleryMain.alt = thumbnail.dataset.galleryAlt || '';
-                document.querySelectorAll('[data-gallery-image]').forEach((item) => {
-                    const selected = item === thumbnail;
-                    item.classList.toggle('is-selected', selected);
-                    item.setAttribute('aria-pressed', String(selected));
-                });
+        const thumbnails = [...document.querySelectorAll('[data-gallery-image]')];
+        let currentImage = 0;
+
+        const showGalleryImage = (index) => {
+            if (thumbnails.length === 0) return;
+
+            currentImage = (index + thumbnails.length) % thumbnails.length;
+            const thumbnail = thumbnails[currentImage];
+            galleryMain.src = thumbnail.dataset.galleryImage;
+            galleryMain.alt = thumbnail.dataset.galleryAlt || '';
+            document.querySelector('[data-gallery-current]')?.replaceChildren(
+                document.createTextNode(String(currentImage + 1)),
+            );
+            document.querySelector('[data-gallery-caption]')?.replaceChildren(
+                document.createTextNode(thumbnail.dataset.galleryCaption || ''),
+            );
+            thumbnails.forEach((item) => {
+                const selected = item === thumbnail;
+                item.classList.toggle('is-selected', selected);
+                item.setAttribute('aria-pressed', String(selected));
             });
+        };
+
+        thumbnails.forEach((thumbnail, index) => {
+            thumbnail.addEventListener('click', () => showGalleryImage(index));
+        });
+        document.querySelector('[data-gallery-prev]')?.addEventListener('click', () => {
+            showGalleryImage(currentImage - 1);
+        });
+        document.querySelector('[data-gallery-next]')?.addEventListener('click', () => {
+            showGalleryImage(currentImage + 1);
         });
     }
 

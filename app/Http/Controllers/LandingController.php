@@ -11,6 +11,7 @@ class LandingController extends Controller
     public function index(Request $request): View
     {
         $products = Product::query()
+            ->with('variants')
             ->where('is_active', true)
             ->where('stock', '>', 0)
             ->orderBy('id')

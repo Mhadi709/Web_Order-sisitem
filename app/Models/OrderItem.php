@@ -6,7 +6,17 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['product_id', 'product_name', 'quantity', 'unit_price', 'line_total'])]
+#[Fillable([
+    'product_id',
+    'product_variant_id',
+    'product_name',
+    'variant_name',
+    'sugar_level',
+    'order_note',
+    'quantity',
+    'unit_price',
+    'line_total',
+])]
 class OrderItem extends Model
 {
     public $timestamps = false;
@@ -23,6 +33,11 @@ class OrderItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function productVariant(): BelongsTo
+    {
+        return $this->belongsTo(ProductVariant::class);
     }
 
     public function order(): BelongsTo

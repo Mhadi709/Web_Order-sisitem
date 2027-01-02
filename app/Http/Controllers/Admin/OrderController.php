@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,10 @@ class OrderController extends Controller
                 foreach ($lockedOrder->items as $item) {
                     if ($item->product_id !== null) {
                         Product::query()->whereKey($item->product_id)->increment('stock', $item->quantity);
+                    }
+
+                    if ($item->product_variant_id !== null) {
+                        ProductVariant::query()->whereKey($item->product_variant_id)->increment('stock', $item->quantity);
                     }
                 }
             } elseif ($lockedOrder->payment_status !== 'paid'

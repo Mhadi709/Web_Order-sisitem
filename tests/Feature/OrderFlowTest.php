@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Socialite\Facades\Socialite;
@@ -53,6 +54,8 @@ class OrderFlowTest extends TestCase
             ->assertSee('Lapis')
             ->assertSee('Seduh')
             ->assertSee('Iced Uji Matcha Latte')
+            ->assertSee('data-outlet-open', false)
+            ->assertSee('data-outlet-modal', false)
             ->assertSee('data-fallback-placeholder', false);
 
         $this->get(route('products.index'))
@@ -89,6 +92,142 @@ class OrderFlowTest extends TestCase
             ->assertSee('Iced Uji Matcha Latte')
             ->assertSee('Minuman')
             ->assertSee('Masuk untuk Memesan');
+    }
+
+    public function test_language_choice_persists_and_translates_shared_pages(): void
+    {
+        $this->from(route('login'))
+            ->post(route('locale.update', 'en'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('locale', 'en');
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('<html lang="en">', false)
+            ->assertSee('Welcome back')
+            ->assertSee('Explore');
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Senopati Outlet');
+
+        $customer = User::factory()->create();
+        $order = Order::create([
+            'user_id' => $customer->id,
+            'total_amount' => '0.00',
+            'status' => 'pending_payment',
+            'payment_status' => 'pending',
+            'pickup_location' => 'Outlet Senopati, Jakarta Selatan',
+            'phone' => '081234567890',
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('profile.show'))
+            ->assertOk()
+            ->assertSee('Personal Details & Preferences');
+
+        $this->get(route('orders.index'))
+            ->assertOk()
+            ->assertSee('Track Order Status');
+
+        $this->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('Order Details');
+    }
+
+    public function test_unsupported_language_choice_is_rejected(): void
+    {
+        $this->post(route('locale.update', 'fr'))
+            ->assertNotFound();
+    }
+
+    public function test_product_variant_and_order_options_are_saved_and_checked_out(): void
+    {
+        $customer = User::factory()->create();
+        $product = Product::create([
+            'name' => 'Matcha Mille Crepe',
+            'category' => 'dessert',
+            'price' => '58000.00',
+            'stock' => 4,
+            'is_active' => true,
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'name' => 'Whole Cake (6 inch)',
+            'price' => '390000.00',
+            'stock' => 2,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($customer)
+            ->from(route('products.show', $product))
+            ->post(route('cart.add', $product), [
+                'quantity' => 1,
+                'variant_id' => $variant->id,
+                'sugar_level' => 'less',
+                'order_note' => 'Add one small candle',
+            ])
+            ->assertRedirect(route('cart.show'));
+
+        $this->get(route('products.show', $product))
+            ->assertOk()
+            ->assertSee('Whole Cake (6 inch)')
+            ->assertSee('data-gallery-next', false)
+            ->assertSee('data-review-open', false)
+            ->assertSee('id="product-reviews"', false);
+
+        $this->get(route('cart.show'))
+            ->assertOk()
+            ->assertSee('Whole Cake (6 inch)')
+            ->assertSee('Add one small candle');
+
+        $this->post(route('checkout.store'), ['phone' => '081234567890'])
+            ->assertRedirect(route('orders.show', 1));
+
+        $order = Order::query()->with('items')->findOrFail(1);
+        $this->assertSame('390000.00', $order->total_amount);
+        $this->assertSame(3, $product->fresh()->stock);
+        $this->assertSame(1, $variant->fresh()->stock);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'product_variant_id' => $variant->id,
+            'variant_name' => 'Whole Cake (6 inch)',
+            'sugar_level' => 'less',
+            'order_note' => 'Add one small candle',
+            'unit_price' => '390000.00',
+            'line_total' => '390000.00',
+        ]);
+    }
+
+    public function test_product_cannot_be_added_with_another_products_variant(): void
+    {
+        $product = Product::create([
+            'name' => 'Crepe A',
+            'price' => '58000.00',
+            'stock' => 2,
+            'is_active' => true,
+        ]);
+        $otherProduct = Product::create([
+            'name' => 'Crepe B',
+            'price' => '58000.00',
+            'stock' => 2,
+            'is_active' => true,
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $otherProduct->id,
+            'name' => 'Whole Cake',
+            'price' => '390000.00',
+            'stock' => 2,
+            'is_active' => true,
+        ]);
+
+        $this->post(route('cart.add', $product), [
+            'quantity' => 1,
+            'variant_id' => $variant->id,
+        ])
+            ->assertSessionHasErrors('variant_id')
+            ->assertSessionMissing('cart');
+
     }
 
     public function test_google_login_redirects_to_login_when_oauth_is_not_configured(): void
@@ -351,9 +490,16 @@ class OrderFlowTest extends TestCase
             'stock' => 2,
             'is_active' => true,
         ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'name' => 'Besar',
+            'price' => '9000.00',
+            'stock' => 1,
+            'is_active' => true,
+        ]);
         $order = Order::create([
             'user_id' => $customer->id,
-            'total_amount' => '7000.00',
+            'total_amount' => '9000.00',
             'status' => 'pending_payment',
             'payment_status' => 'pending',
             'pickup_location' => 'Outlet Senopati, Jakarta Selatan',
@@ -361,18 +507,22 @@ class OrderFlowTest extends TestCase
         ]);
         $order->items()->create([
             'product_id' => $product->id,
+            'product_variant_id' => $variant->id,
             'product_name' => $product->name,
+            'variant_name' => $variant->name,
             'quantity' => 1,
-            'unit_price' => '7000.00',
-            'line_total' => '7000.00',
+            'unit_price' => '9000.00',
+            'line_total' => '9000.00',
         ]);
         $product->decrement('stock');
+        $variant->decrement('stock');
 
         $this->actingAs($admin)
             ->patch(route('admin.orders.update', $order), ['status' => 'cancelled'])
             ->assertRedirect(route('admin.orders.index'));
 
         $this->assertSame(2, $product->fresh()->stock);
+        $this->assertSame(1, $variant->fresh()->stock);
         $this->assertSame('cancelled', $order->fresh()->status);
     }
 

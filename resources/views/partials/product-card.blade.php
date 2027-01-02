@@ -8,24 +8,28 @@
     <div class="menu-card-body">
         <div class="menu-card-meta">
             @if ($product->name === 'Iced Uji Matcha Latte')
-                <span class="menu-category is-popular">Terlaris</span>
+                <span class="menu-category is-popular">{{ __('Terlaris') }}</span>
             @else
                 <span class="menu-category {{ $product->category === 'dessert' ? 'is-dessert' : '' }}">{{ $product->category === 'dessert' ? 'Dessert' : 'Minuman' }}</span>
             @endif
-            <span class="stock-label">Stok: {{ $product->stock }} {{ $product->category === 'dessert' ? 'potong' : 'gelas' }}</span>
+            <span class="stock-label">{{ __('Stok') }}: {{ $product->stock }} {{ $product->category === 'dessert' ? __('potong') : __('gelas') }}</span>
         </div>
         <h3><a href="{{ route('products.show', $product) }}">{{ $product->name }}</a></h3>
         <p>{{ $product->description }}</p>
         <div class="menu-card-footer">
             <strong>{{ 'Rp '.number_format((float) $product->price, 0, ',', '.') }}</strong>
             @auth
-                <form action="{{ route('cart.add', $product) }}" method="POST">
-                    @csrf
-                    <input type="hidden" name="quantity" value="1">
-                    <button class="add-button" type="submit"><span class="material-symbols-outlined" aria-hidden="true">add</span>Tambah</button>
-                </form>
+                @if ($product->variants->isNotEmpty())
+                    <a class="add-button" href="{{ route('products.show', $product) }}">{{ __('Pilih ukuran') }} <span aria-hidden="true">→</span></a>
+                @else
+                    <form action="{{ route('cart.add', $product) }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="quantity" value="1">
+                        <button class="add-button" type="submit"><span class="material-symbols-outlined" aria-hidden="true">add</span>{{ __('Tambah') }}</button>
+                    </form>
+                @endif
             @else
-                <a class="add-button" href="{{ route('login') }}">Pesan <span aria-hidden="true">→</span></a>
+                <a class="add-button" href="{{ route('login') }}">{{ __('Pesan') }} <span aria-hidden="true">→</span></a>
             @endauth
         </div>
     </div>
