@@ -18,19 +18,9 @@
         <p>{{ $product->description }}</p>
         <div class="menu-card-footer">
             <strong>{{ 'Rp '.number_format((float) $product->price, 0, ',', '.') }}</strong>
-            @auth
-                @if ($product->variants->isNotEmpty())
-                    <a class="add-button" href="{{ route('products.show', $product) }}">{{ __('Pilih ukuran') }} <span aria-hidden="true">→</span></a>
-                @else
-                    <form action="{{ route('cart.add', $product) }}" method="POST">
-                        @csrf
-                        <input type="hidden" name="quantity" value="1">
-                        <button class="add-button" type="submit"><span class="material-symbols-outlined" aria-hidden="true">add</span>{{ __('Tambah') }}</button>
-                    </form>
-                @endif
-            @else
-                <a class="add-button" href="{{ route('login') }}">{{ __('Pesan') }} <span aria-hidden="true">→</span></a>
-            @endauth
+            <a class="add-button" href="{{ route('products.show', $product) }}">
+                <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>{{ __('Pilih opsi') }}
+            </a>
         </div>
     </div>
 </article>

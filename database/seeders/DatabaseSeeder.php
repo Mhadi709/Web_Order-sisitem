@@ -49,7 +49,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Matcha Mille Crepe',
                 'category' => 'dessert',
-                'description' => 'Dua puluh lapisan krep tipis dengan krim matcha ringan yang tidak mudah enek.',
+                'description' => 'Dua puluh lapisan krep tipis yang dirangkai dengan krim matcha Uji ringan, menghasilkan tekstur lembut dan rasa manis yang seimbang di setiap gigitan.',
                 'image_url' => '/images/design/matcha-mille-crepe.jpg',
                 'price' => '58000.00',
                 'stock' => 6,

@@ -64,66 +64,66 @@
 
             <section class="product-detail-info">
                 <div class="product-detail-meta">
-                    <span class="product-category-label">{{ $product->category === 'dessert' ? __('Dessert') : __('Minuman') }}</span>
+                    <span class="product-stock-badge {{ $initialStock > 0 ? 'is-available' : 'is-unavailable' }}">
+                        <span class="material-symbols-outlined" aria-hidden="true">{{ $initialStock > 0 ? 'check_circle' : 'error' }}</span>
+                        {{ $initialStock > 0 ? __('Tersedia Hari Ini') : __('Stok Habis') }}
+                    </span>
                     <button class="product-review-link" type="button" data-review-open aria-haspopup="dialog" aria-controls="product-reviews">
                         <span class="material-symbols-outlined" aria-hidden="true">star</span>{{ __('Ulasan pelanggan') }}
                     </button>
                 </div>
                 <h1>{{ $product->name }}</h1>
-                <p class="product-detail-description">{{ $product->description }}</p>
-                <p class="product-detail-price" data-product-price>Rp <span data-price-value>{{ number_format($initialPrice, 0, ',', '.') }}</span> <span>/ {{ __('porsi') }}</span></p>
+                <p class="product-detail-price" data-product-price>Rp <span class="product-detail-price-value" data-price-value>{{ number_format($initialPrice, 0, ',', '.') }}</span> <span class="product-detail-price-unit">/ {{ __('porsi') }}</span></p>
+                <p class="product-detail-description">{{ __($product->description) }}</p>
 
-                <div class="product-order-box">
-                    <form action="{{ route('cart.add', $product) }}" method="POST" class="product-order-form" data-product-order data-unit-price="{{ (int) round($initialPrice) }}" data-max-quantity="{{ $initialStock }}">
-                        @csrf
-                        @if ($variants->isNotEmpty())
-                            <fieldset class="product-option-group">
-                                <legend>{{ __('Pilih Ukuran Porsi') }}</legend>
-                                <div class="variant-options">
-                                    @foreach ($variants as $index => $variant)
-                                        <button type="button" class="variant-option {{ $index === 0 ? 'is-selected' : '' }}" data-variant-option data-variant-id="{{ $variant->id }}" data-variant-price="{{ (int) round((float) $variant->price) }}" data-variant-stock="{{ $variant->stock }}" aria-pressed="{{ $index === 0 ? 'true' : 'false' }}">
-                                            <strong>{{ $variant->name }}</strong>
-                                            <span>Rp {{ number_format((float) $variant->price, 0, ',', '.') }}</span>
-                                        </button>
-                                    @endforeach
-                                </div>
-                                <input type="hidden" name="variant_id" value="{{ $selectedVariant?->id }}" data-selected-variant>
-                            </fieldset>
-                        @endif
-
+                <form action="{{ route('cart.add', $product) }}" method="POST" class="product-order-form" data-product-order data-unit-price="{{ (int) round($initialPrice) }}" data-max-quantity="{{ $initialStock }}">
+                    @csrf
+                    @if ($variants->isNotEmpty())
                         <fieldset class="product-option-group">
-                            <legend>{{ __('Tingkat Kemanisan (Takaran Matcha)') }}</legend>
-                            <div class="sugar-options">
-                                <button type="button" class="sugar-option is-selected" data-sugar-option data-sugar-level="normal" aria-pressed="true">{{ __('Normal (100%)') }}</button>
-                                <button type="button" class="sugar-option" data-sugar-option data-sugar-level="less" aria-pressed="false">{{ __('Less Sugar (50%)') }}</button>
-                                <button type="button" class="sugar-option" data-sugar-option data-sugar-level="none" aria-pressed="false">{{ __('Tanpa Gula') }}</button>
+                            <legend>{{ __('Pilih Ukuran Porsi') }}</legend>
+                            <div class="variant-options">
+                                @foreach ($variants as $index => $variant)
+                                    <button type="button" class="variant-option {{ $index === 0 ? 'is-selected' : '' }}" data-variant-option data-variant-id="{{ $variant->id }}" data-variant-price="{{ (int) round((float) $variant->price) }}" data-variant-stock="{{ $variant->stock }}" aria-pressed="{{ $index === 0 ? 'true' : 'false' }}">
+                                        <strong>{{ $variant->name }}</strong>
+                                        <span>Rp {{ number_format((float) $variant->price, 0, ',', '.') }}</span>
+                                    </button>
+                                @endforeach
                             </div>
-                            <input type="hidden" name="sugar_level" value="normal" data-selected-sugar>
+                            <input type="hidden" name="variant_id" value="{{ $selectedVariant?->id }}" data-selected-variant>
                         </fieldset>
+                    @endif
 
-                        <label class="product-note-field" for="order-note">
-                            <span>{{ __('Catatan untuk Kasir / Dapur (opsional)') }}</span>
-                            <input id="order-note" type="text" name="order_note" maxlength="500" placeholder="{{ __('Contoh: Pisahkan bubuk matcha atau tambahkan lilin kecil') }}">
-                        </label>
-
-                        <div class="product-order-controls">
-                            <div class="quantity-stepper" aria-label="{{ __('Jumlah produk') }}">
-                                <button type="button" aria-label="{{ __('Kurangi jumlah') }}" data-quantity-step="-1">−</button>
-                                <input id="product-quantity" type="number" name="quantity" value="1" min="1" max="{{ min(20, $initialStock) }}" inputmode="numeric" data-quantity-input>
-                                <button type="button" aria-label="{{ __('Tambah jumlah') }}" data-quantity-step="1">+</button>
-                            </div>
-                            @auth
-                                <button type="submit" class="button button-primary product-add-button">
-                                    <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
-                                    <span>{{ __('Tambah ke Keranjang') }} — <span data-order-total>Rp {{ number_format($initialPrice, 0, ',', '.') }}</span></span>
-                                </button>
-                            @else
-                                <a class="button button-primary product-add-button" href="{{ route('login') }}">{{ __('Masuk untuk Memesan') }}</a>
-                            @endauth
+                    <fieldset class="product-option-group">
+                        <legend>{{ __('Tingkat Kemanisan (Takaran Matcha)') }}</legend>
+                        <div class="sugar-options">
+                            <button type="button" class="sugar-option is-selected" data-sugar-option data-sugar-level="normal" aria-pressed="true">{{ __('Normal (100%)') }}</button>
+                            <button type="button" class="sugar-option" data-sugar-option data-sugar-level="less" aria-pressed="false">{{ __('Less Sugar (50%)') }}</button>
+                            <button type="button" class="sugar-option" data-sugar-option data-sugar-level="none" aria-pressed="false">{{ __('Tanpa Gula') }}</button>
                         </div>
-                    </form>
-                </div>
-                <a class="back-to-menu" href="{{ route('products.index') }}"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>{{ __('Kembali ke menu') }}</a>
+                        <input type="hidden" name="sugar_level" value="normal" data-selected-sugar>
+                    </fieldset>
+
+                    <label class="product-note-field" for="order-note">
+                        <span>{{ __('Catatan untuk Kasir / Dapur (opsional)') }}</span>
+                        <input id="order-note" type="text" name="order_note" maxlength="500" placeholder="{{ __('Contoh: Pisahkan bubuk matcha atau tambahkan lilin kecil') }}">
+                    </label>
+
+                    <div class="product-order-controls">
+                        <div class="quantity-stepper" aria-label="{{ __('Jumlah produk') }}">
+                            <button type="button" aria-label="{{ __('Kurangi jumlah') }}" data-quantity-step="-1">−</button>
+                            <input id="product-quantity" type="number" name="quantity" value="1" min="1" max="{{ min(20, $initialStock) }}" inputmode="numeric" data-quantity-input>
+                            <button type="button" aria-label="{{ __('Tambah jumlah') }}" data-quantity-step="1">+</button>
+                        </div>
+                        @auth
+                            <button type="submit" class="button button-primary product-add-button">
+                                <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
+                                <span>{{ __('Tambah ke Keranjang') }} — <span data-order-total>Rp {{ number_format($initialPrice, 0, ',', '.') }}</span></span>
+                            </button>
+                        @else
+                            <a class="button button-primary product-add-button" href="{{ route('login') }}">{{ __('Masuk untuk Memesan') }}</a>
+                        @endauth
+                    </div>
+                </form>
             </section>
         </div>
 

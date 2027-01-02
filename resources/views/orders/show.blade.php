@@ -24,14 +24,38 @@
             <section class="tracking-layout">
                 <article class="commerce-card tracking-card">
                     <div class="tracking-card-heading"><div><p class="eyebrow">{{ __('PROGRES PESANAN') }}</p><h2>{{ __('Pesanan Anda sedang') }} {{ $order->status === 'ready' || $order->status === 'completed' ? __('menunggu di kasir') : ($order->status === 'processing' ? __('disiapkan') : __('menunggu pembayaran')) }}</h2></div><span class="status-chip status-{{ $order->status }}">{{ $statusLabel }}</span></div>
-                    <div class="progress-steps">
+                    @php
+                        $currentStepIndex = match ($order->status) {
+                            'pending_payment' => 0,
+                            'processing' => 1,
+                            default => null,
+                        };
+                        $completedStepIndexes = match ($order->status) {
+                            'processing' => [0],
+                            'ready' => [0, 1, 2],
+                            'completed' => [0, 1, 2, 3],
+                            default => [],
+                        };
+                        $progressWidth = match ($order->status) {
+                            'processing' => '25%',
+                            'ready' => '50%',
+                            'completed' => '75%',
+                            default => '0%',
+                        };
+                    @endphp
+                    <div class="progress-steps" role="list" aria-label="{{ __('Progres status pesanan') }}" style="--progress-width: {{ $progressWidth }};">
                         @foreach ([
-                            ['label' => __('Diterima'), 'icon' => 'receipt_long', 'done' => $order->payment_status === 'paid'],
-                            ['label' => __('Disiapkan'), 'icon' => 'coffee_maker', 'done' => in_array($order->status, ['ready', 'completed'], true)],
-                            ['label' => __('Siap Diambil'), 'icon' => 'storefront', 'done' => in_array($order->status, ['ready', 'completed'], true)],
-                            ['label' => __('Selesai'), 'icon' => 'task_alt', 'done' => $order->status === 'completed'],
-                        ] as $step)
-                            <div class="progress-step {{ $step['done'] ? 'is-done' : '' }}">
+                            ['label' => __('Diterima'), 'icon' => 'receipt_long'],
+                            ['label' => __('Disiapkan'), 'icon' => 'coffee_maker'],
+                            ['label' => __('Siap Diambil'), 'icon' => 'storefront'],
+                            ['label' => __('Selesai'), 'icon' => 'task_alt'],
+                        ] as $index => $step)
+                            @php
+                                $isComplete = in_array($index, $completedStepIndexes, true)
+                                    && ($index !== 0 || $order->payment_status === 'paid');
+                                $isCurrent = $index === $currentStepIndex;
+                            @endphp
+                            <div class="progress-step {{ $isComplete ? 'is-done' : ($isCurrent ? 'is-current' : '') }}" role="listitem" @if ($isCurrent) aria-current="step" @endif>
                                 <span class="progress-icon material-symbols-outlined" aria-hidden="true">{{ $step['icon'] }}</span>
                                 <strong>{{ $step['label'] }}</strong>
                             </div>
