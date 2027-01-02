@@ -6,7 +6,11 @@
 .phpactor.json
 .phpunit.result.cache
 /.codex
+/.claude/
 /.cursor/
+*.md
+!/README.md
+!/.github/GIT_WORKFLOW_AND_CI.md
 /.idea
 /.nova
 /.phpunit.cache
