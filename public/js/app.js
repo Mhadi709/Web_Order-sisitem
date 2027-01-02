@@ -50,6 +50,41 @@
         modal.addEventListener('close', () => opener?.focus());
     });
 
+    const emailChangeDialog = document.querySelector('[data-email-change-dialog]');
+    let emailChangeOpener = null;
+
+    document.querySelectorAll('[data-email-change-open]').forEach((button) => {
+        button.addEventListener('click', () => {
+            if (!(emailChangeDialog instanceof HTMLDialogElement)) return;
+
+            emailChangeOpener = button;
+            emailChangeDialog.showModal();
+            emailChangeDialog.querySelector('input')?.focus();
+        });
+    });
+
+    emailChangeDialog?.querySelector('[data-email-change-close]')?.addEventListener('click', () => {
+        if (emailChangeDialog instanceof HTMLDialogElement) emailChangeDialog.close();
+    });
+    emailChangeDialog?.addEventListener('close', () => emailChangeOpener?.focus());
+
+    const emailVerificationDialog = document.querySelector('[data-email-verification-dialog]');
+
+    emailVerificationDialog?.querySelector('[data-email-verification-close]')?.addEventListener('click', () => {
+        if (emailVerificationDialog instanceof HTMLDialogElement) emailVerificationDialog.close();
+    });
+
+    document.querySelectorAll('[data-auto-open-modal]').forEach((dialog) => {
+        if (!(dialog instanceof HTMLDialogElement) || dialog.open) return;
+
+        dialog.showModal();
+        dialog.querySelector('input')?.focus();
+    });
+
+    if (emailVerificationDialog && !emailVerificationDialog.hasAttribute('data-email-verification-closable')) {
+        emailVerificationDialog.addEventListener('cancel', (event) => event.preventDefault());
+    }
+
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && drawer?.classList.contains('is-open')) {
             setDrawerOpen(false);
@@ -270,11 +305,26 @@
         });
     }
 
-    document.querySelectorAll('.profile-nav a[href^="#"]').forEach((link) => {
-        link.addEventListener('click', () => {
-            document.querySelectorAll('.profile-nav a[href^="#"]').forEach((item) => {
-                item.classList.toggle('is-active', item === link);
+    const profileButtons = [...document.querySelectorAll('[data-profile-target]')];
+    const profilePanels = [...document.querySelectorAll('[data-profile-panel]')];
+
+    profileButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            const selectedPanel = button.dataset.profileTarget;
+
+            if (!selectedPanel) return;
+
+            profileButtons.forEach((item) => {
+                const isSelected = item === button;
+                item.classList.toggle('is-active', isSelected);
+                item.setAttribute('aria-pressed', String(isSelected));
             });
+            profilePanels.forEach((panel) => {
+                panel.hidden = !panel.dataset.profilePanel.split(/\s+/).includes(selectedPanel);
+            });
+
+            const activePanel = profilePanels.find((panel) => panel.dataset.profilePanel.split(/\s+/).includes(selectedPanel));
+            activePanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
     });
 

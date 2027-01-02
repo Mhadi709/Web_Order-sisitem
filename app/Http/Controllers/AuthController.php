@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\EmailVerificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,7 @@ class AuthController extends Controller
         return view('auth.index', ['activeTab' => 'masuk']);
     }
 
-    public function login(Request $request): RedirectResponse
+    public function login(Request $request, EmailVerificationService $verificationService): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
@@ -32,7 +33,21 @@ class AuthController extends Controller
                 ->onlyInput('email');
         }
 
+        $user = Auth::user();
         $request->session()->regenerate();
+
+        if ($user instanceof User && $user->email_verified_at === null) {
+            Auth::logout();
+            $request->session()->put([
+                'email_verification_user_id' => $user->getKey(),
+                'email_verification_purpose' => 'registration',
+                'email_verification_source' => 'login',
+                'email_verification_email' => $user->email,
+            ]);
+            $verificationService->issue($user, $user->email, 'registration');
+
+            return redirect()->route('email.verification.show');
+        }
 
         return redirect()->intended(route('products.index'));
     }
@@ -48,7 +63,7 @@ class AuthController extends Controller
         return Socialite::driver('google')->redirect();
     }
 
-    public function handleGoogleCallback(Request $request): RedirectResponse
+    public function handleGoogleCallback(Request $request, EmailVerificationService $verificationService): RedirectResponse
     {
         if ($request->filled('error')) {
             return redirect()->route('login')->withErrors([
@@ -83,8 +98,9 @@ class AuthController extends Controller
         }
 
         $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+        $isNewUser = $user === null;
 
-        if (! $user) {
+        if ($user === null) {
             $user = User::create([
                 'name' => $googleUser->getName() ?: Str::before($email, '@'),
                 'email' => $email,
@@ -92,14 +108,18 @@ class AuthController extends Controller
             ]);
         }
 
-        if ($user->email_verified_at === null) {
-            $user->forceFill(['email_verified_at' => now()])->save();
-        }
-
-        Auth::login($user);
         $request->session()->regenerate();
+        $source = $isNewUser ? 'register' : 'login';
+        $purpose = $isNewUser ? 'registration' : 'google_login';
+        $request->session()->put([
+            'email_verification_user_id' => $user->getKey(),
+            'email_verification_purpose' => $purpose,
+            'email_verification_source' => $source,
+            'email_verification_email' => $email,
+        ]);
+        $verificationService->issue($user, $email, $purpose);
 
-        return redirect()->intended(route('products.index'));
+        return redirect()->route('email.verification.show');
     }
 
     public function showRegister(): View
@@ -107,8 +127,12 @@ class AuthController extends Controller
         return view('auth.index', ['activeTab' => 'daftar']);
     }
 
-    public function register(Request $request): RedirectResponse
+    public function register(Request $request, EmailVerificationService $verificationService): RedirectResponse
     {
+        $request->merge([
+            'email' => Str::lower(trim((string) $request->input('email'))),
+        ]);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
@@ -117,10 +141,16 @@ class AuthController extends Controller
         ]);
 
         $user = User::create($data);
-        Auth::login($user);
         $request->session()->regenerate();
+        $request->session()->put([
+            'email_verification_user_id' => $user->getKey(),
+            'email_verification_purpose' => 'registration',
+            'email_verification_source' => 'register',
+            'email_verification_email' => $user->email,
+        ]);
+        $verificationService->issue($user, $user->email, 'registration');
 
-        return redirect()->route('products.index');
+        return redirect()->route('email.verification.show');
     }
 
     public function logout(Request $request): RedirectResponse

@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\EmailVerificationCode;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
 use Laravel\Socialite\Two\User as GoogleUser;
@@ -39,7 +41,7 @@ class OrderFlowTest extends TestCase
 
     public function test_homepage_and_menu_show_the_cafe_catalog(): void
     {
-        Product::create([
+        $product = Product::create([
             'name' => 'Iced Uji Matcha Latte',
             'category' => 'minuman',
             'description' => 'Matcha Kyoto dan susu oat dingin.',
@@ -58,10 +60,25 @@ class OrderFlowTest extends TestCase
             ->assertSee('data-outlet-modal', false)
             ->assertSee('data-fallback-placeholder', false);
 
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Menu Pilihan')
+            ->assertSee('Lokasi & Jam Buka')
+            ->assertSee('Pilih opsi')
+            ->assertSee('href="'.route('products.show', $product).'"', false)
+            ->assertDontSee('action="'.route('cart.add', $product).'"', false);
+
         $this->get(route('products.index'))
             ->assertOk()
             ->assertSee('Menu Minuman')
             ->assertSee('Iced Uji Matcha Latte');
+
+        $customer = User::factory()->create();
+        $this->actingAs($customer)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('href="'.route('products.show', $product).'"', false)
+            ->assertDontSee('action="'.route('cart.add', $product).'"', false);
     }
 
     public function test_authentication_and_product_detail_pages_render(): void
@@ -85,13 +102,40 @@ class OrderFlowTest extends TestCase
         $this->get(route('register'))
             ->assertOk()
             ->assertSee('Buat akun pelanggan baru')
-            ->assertSee('Lanjutkan dengan Google');
+            ->assertSee('Lanjutkan dengan Google')
+            ->assertSee('data-password-toggle="register-password-confirmation"', false)
+            ->assertSee('aria-hidden="true">lock</span>', false);
 
         $this->get(route('products.show', $product))
             ->assertOk()
             ->assertSee('Iced Uji Matcha Latte')
-            ->assertSee('Minuman')
+            ->assertDontSee('product-category-label', false)
+            ->assertSee('class="product-detail-price-value" data-price-value>42.000', false)
+            ->assertDontSee('product-order-box', false)
+            ->assertDontSee('back-to-menu', false)
             ->assertSee('Masuk untuk Memesan');
+    }
+
+    public function test_matcha_crepe_detail_uses_the_reference_copy_without_nested_cards(): void
+    {
+        $description = 'Dua puluh lapisan krep tipis yang dirangkai dengan krim matcha Uji ringan, menghasilkan tekstur lembut dan rasa manis yang seimbang di setiap gigitan.';
+        $product = Product::create([
+            'name' => 'Matcha Mille Crepe',
+            'category' => 'dessert',
+            'description' => $description,
+            'price' => '58000.00',
+            'stock' => 6,
+            'is_active' => true,
+        ]);
+
+        $this->get(route('products.show', $product))
+            ->assertOk()
+            ->assertSee($description)
+            ->assertDontSee('product-category-label', false)
+            ->assertDontSee('product-order-box', false)
+            ->assertDontSee('back-to-menu', false)
+            ->assertSee('product-order-form', false)
+            ->assertSee('Kembali ke Beranda');
     }
 
     public function test_language_choice_persists_and_translates_shared_pages(): void
@@ -232,6 +276,12 @@ class OrderFlowTest extends TestCase
 
     public function test_google_login_redirects_to_login_when_oauth_is_not_configured(): void
     {
+        config([
+            'services.google.client_id' => null,
+            'services.google.client_secret' => null,
+            'services.google.redirect' => null,
+        ]);
+
         $this->get(route('login.google'))
             ->assertRedirect(route('login'))
             ->assertSessionHasErrors('google');
@@ -250,8 +300,9 @@ class OrderFlowTest extends TestCase
             ->assertRedirect('https://socialite.fake/google/authorize');
     }
 
-    public function test_google_callback_creates_a_verified_customer_for_a_verified_email(): void
+    public function test_google_registration_requires_email_verification_before_authentication(): void
     {
+        Mail::fake();
         Socialite::fake('google', GoogleUser::fake([
             'name' => 'Nadia Google',
             'email' => 'nadia@example.com',
@@ -259,15 +310,66 @@ class OrderFlowTest extends TestCase
         ]));
 
         $this->get(route('login.google.callback', ['code' => 'google-code']))
-            ->assertRedirect(route('products.index'));
+            ->assertRedirect(route('email.verification.show'));
 
-        $this->assertAuthenticated();
+        $this->assertGuest();
+        $user = User::query()->where('email', 'nadia@example.com')->firstOrFail();
         $this->assertDatabaseHas('users', [
             'name' => 'Nadia Google',
             'email' => 'nadia@example.com',
             'role' => 'customer',
         ]);
-        $this->assertNotNull(User::query()->where('email', 'nadia@example.com')->value('email_verified_at'));
+        $this->assertNull($user->email_verified_at);
+        $this->assertDatabaseHas('email_verification_codes', [
+            'user_id' => $user->id,
+            'purpose' => 'registration',
+        ]);
+        Mail::assertSent(EmailVerificationCode::class, fn (EmailVerificationCode $mail): bool => $mail->hasTo('nadia@example.com'));
+
+        $this->get(route('email.verification.show'))
+            ->assertOk()
+            ->assertSee('data-email-verification-dialog', false);
+
+        $mail = Mail::sent(EmailVerificationCode::class)->first();
+        $this->post(route('email.verification.verify'), ['code' => $mail->code])
+            ->assertRedirect(route('home'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_google_login_requires_email_verification_for_an_existing_verified_account(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create([
+            'email' => 'existing@example.com',
+            'email_verified_at' => now()->subDay(),
+        ]);
+        Socialite::fake('google', GoogleUser::fake([
+            'email' => 'existing@example.com',
+            'email_verified' => true,
+        ]));
+
+        $this->get(route('login.google.callback', ['code' => 'google-code']))
+            ->assertRedirect(route('email.verification.show'));
+
+        $this->assertGuest();
+        $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->assertDatabaseHas('email_verification_codes', [
+            'user_id' => $user->id,
+            'purpose' => 'google_login',
+        ]);
+        Mail::assertSent(EmailVerificationCode::class, fn (EmailVerificationCode $mail): bool => $mail->hasTo('existing@example.com'));
+
+        $this->get(route('email.verification.show'))
+            ->assertOk()
+            ->assertSee('data-email-verification-dialog', false);
+
+        $mail = Mail::sent(EmailVerificationCode::class)->first();
+        $this->post(route('email.verification.verify'), ['code' => $mail->code])
+            ->assertRedirect(route('products.index'));
+
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_google_callback_does_not_create_an_account_for_an_unverified_email(): void
@@ -287,6 +389,7 @@ class OrderFlowTest extends TestCase
 
     public function test_google_callback_preserves_existing_account_role(): void
     {
+        Mail::fake();
         $admin = User::factory()->create([
             'email' => 'Admin@example.com',
             'role' => 'admin',
@@ -298,13 +401,20 @@ class OrderFlowTest extends TestCase
         ]));
 
         $this->get(route('login.google.callback', ['code' => 'google-code']))
-            ->assertRedirect(route('products.index'));
+            ->assertRedirect(route('email.verification.show'));
 
-        $this->assertAuthenticatedAs($admin);
+        $this->assertGuest();
         $this->assertDatabaseHas('users', [
             'id' => $admin->id,
             'role' => 'admin',
         ]);
+        $this->assertNull($admin->fresh()->email_verified_at);
+
+        $mail = Mail::sent(EmailVerificationCode::class)->first();
+        $this->post(route('email.verification.verify'), ['code' => $mail->code])
+            ->assertRedirect(route('products.index'));
+
+        $this->assertAuthenticatedAs($admin);
         $this->assertNotNull($admin->fresh()->email_verified_at);
     }
 
@@ -386,6 +496,7 @@ class OrderFlowTest extends TestCase
 
     public function test_registered_customer_can_place_and_pay_for_an_order(): void
     {
+        Mail::fake();
         $product = Product::create([
             'name' => 'Kopi',
             'price' => '12500.00',
@@ -399,7 +510,17 @@ class OrderFlowTest extends TestCase
             'phone' => '081234567890',
             'password' => 'password-aman',
             'password_confirmation' => 'password-aman',
-        ])->assertRedirect(route('products.index'));
+        ])->assertRedirect(route('email.verification.show'));
+
+        $this->assertGuest();
+        $this->assertDatabaseHas('users', [
+            'name' => 'Pelanggan Baru',
+            'email' => 'customer@example.com',
+        ]);
+
+        $mail = Mail::sent(EmailVerificationCode::class)->first();
+        $this->post(route('email.verification.verify'), ['code' => $mail->code])
+            ->assertRedirect(route('home'));
 
         $this->assertAuthenticated();
         $this->withSession(['cart' => [$product->id => 2]])
@@ -548,7 +669,29 @@ class OrderFlowTest extends TestCase
             ->get(route('orders.show', $order))
             ->assertOk()
             ->assertSee('LS-000123')
-            ->assertSee('Kode Pengambilan');
+            ->assertSee('Kode Pengambilan')
+            ->assertSee('style="--progress-width: 50%;"', false);
+    }
+
+    public function test_processing_order_shows_the_active_timeline_step_and_connector_progress(): void
+    {
+        $customer = User::factory()->create();
+        $order = Order::create([
+            'user_id' => $customer->id,
+            'total_amount' => '7000.00',
+            'status' => 'processing',
+            'payment_status' => 'paid',
+            'pickup_location' => 'Outlet Senopati, Jakarta Selatan',
+            'phone' => '081200000000',
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee('aria-label="Progres status pesanan"', false)
+            ->assertSee('style="--progress-width: 25%;"', false)
+            ->assertSee('class="progress-step is-current"', false)
+            ->assertSee('aria-current="step"', false);
     }
 
     public function test_customer_can_update_profile_preferences(): void
@@ -569,5 +712,33 @@ class OrderFlowTest extends TestCase
             'phone' => '081234567890',
             'sugar_preference' => 'less',
         ]);
+    }
+
+    public function test_profile_shows_account_navigation_and_real_pending_orders(): void
+    {
+        $customer = User::factory()->create();
+        $pendingOrder = Order::create([
+            'user_id' => $customer->id,
+            'total_amount' => '25000.00',
+            'status' => 'pending_payment',
+            'payment_status' => 'pending',
+            'pickup_location' => 'Outlet Senopati, Jakarta Selatan',
+            'phone' => '081234567890',
+        ]);
+
+        $this->actingAs($customer)
+            ->get(route('profile.show'))
+            ->assertOk()
+            ->assertSee('data-profile-target="wishlist"', false)
+            ->assertSee('data-profile-target="settings"', false)
+            ->assertSee('data-profile-panel="pending-orders"', false)
+            ->assertSee('role="progressbar"', false)
+            ->assertSee('aria-valuenow="0"', false)
+            ->assertSee('Poin dan tier belum dilacak di akun ini.')
+            ->assertSee('Verifikasi nomor belum tersedia di aplikasi ini.')
+            ->assertSee('Koneksi akun Google tidak disimpan sebagai status terpisah.')
+            ->assertSee('#'.$pendingOrder->id)
+            ->assertSee('Menunggu Pembayaran')
+            ->assertSee('Belum diverifikasi');
     }
 }

@@ -12,12 +12,12 @@
 </head>
 <body class="site-shell">
     <header class="site-header">
-        <div class="header-inner {{ request()->routeIs('login', 'register') ? 'auth-header-inner' : '' }}">
+        <div class="header-inner {{ request()->routeIs('login', 'register', 'email.verification.show') ? 'auth-header-inner' : '' }}">
             <a class="brand" href="{{ route('home') }}">
                 <span class="brand-mark"><span class="material-symbols-outlined" aria-hidden="true">local_cafe</span></span>
                 <span>Lapis <span class="brand-amp">&amp;</span> Seduh</span>
             </a>
-            @unless (request()->routeIs('login', 'register'))
+            @unless (request()->routeIs('login', 'register', 'email.verification.show'))
                 <div class="header-actions">
                     @auth
                         <a class="header-cart" href="{{ route('products.index') }}#keranjang-bayar">
@@ -45,13 +45,9 @@
                         Lapis &amp; Seduh
                     @endauth
                 </strong>
-                <span>
-                    @auth
-                        {{ auth()->user()->email }}
-                    @else
-                        {{ __('Kedai Minuman & Dessert') }}
-                    @endauth
-                </span>
+                @auth
+                    <span>{{ auth()->user()->email }}</span>
+                @endauth
             </div>
             <button type="button" class="icon-button" aria-label="{{ __('Tutup menu') }}" data-drawer-close>
                 <span class="material-symbols-outlined" aria-hidden="true">close</span>
@@ -59,7 +55,12 @@
         </div>
         <nav class="drawer-nav" aria-label="{{ __('Navigasi situs') }}">
             <a href="{{ route('home') }}" @class(['is-active' => request()->routeIs('home')]) @if (request()->routeIs('home')) aria-current="page" @endif><span class="material-symbols-outlined" aria-hidden="true">home</span>{{ __('Beranda') }}</a>
-            <a href="{{ route('products.index') }}" @class(['is-active' => request()->routeIs('products.*', 'cart.*', 'checkout.*')]) @if (request()->routeIs('products.*', 'cart.*', 'checkout.*')) aria-current="page" @endif><span class="material-symbols-outlined" aria-hidden="true">restaurant_menu</span>{{ __('Menu & Pembayaran') }}</a>
+            <a href="{{ route('products.index') }}" @class(['is-active' => request()->routeIs('products.*', 'cart.*', 'checkout.*')]) @if (request()->routeIs('products.*', 'cart.*', 'checkout.*')) aria-current="page" @endif><span class="material-symbols-outlined" aria-hidden="true">restaurant_menu</span>@auth{{ __('Menu & Pembayaran') }}@else{{ __('Menu Pilihan') }}@endauth</a>
+            @guest
+                <button class="drawer-nav-action" type="button" data-outlet-open aria-haspopup="dialog">
+                    <span class="material-symbols-outlined" aria-hidden="true">location_on</span>{{ __('Lokasi & Jam Buka') }}
+                </button>
+            @endguest
             @auth
                 <a href="{{ route('orders.index') }}" @class(['is-active' => request()->routeIs('orders.*')]) @if (request()->routeIs('orders.*')) aria-current="page" @endif><span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>{{ __('Lacak Pesanan') }}</a>
                 <a href="{{ route('profile.show') }}" @class(['is-active' => request()->routeIs('profile.*')]) @if (request()->routeIs('profile.*')) aria-current="page" @endif><span class="material-symbols-outlined" aria-hidden="true">person</span>{{ __('Profil Saya') }}</a>
@@ -81,7 +82,7 @@
         </div>
     </aside>
 
-    @if (! request()->routeIs('login', 'register'))
+    @if (! request()->routeIs('login', 'register', 'email.verification.show'))
         <main class="page-main">
         @if (session('success'))
             <div class="alert success" role="status">{{ session('success') }}</div>

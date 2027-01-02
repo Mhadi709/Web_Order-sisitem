@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderController;
@@ -26,6 +27,17 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('login.google.callback');
 });
 
+Route::get('/email/verify', [EmailVerificationController::class, 'show'])->name('email.verification.show');
+Route::post('/email/verify', [EmailVerificationController::class, 'verify'])
+    ->middleware('throttle:email-verification')
+    ->name('email.verification.verify');
+Route::post('/email/verify/resend', [EmailVerificationController::class, 'resend'])
+    ->middleware('throttle:email-verification-resend')
+    ->name('email.verification.resend');
+Route::post('/profile/email', [EmailVerificationController::class, 'requestEmailChange'])
+    ->middleware(['auth', 'throttle:email-verification-resend'])
+    ->name('profile.email.update');
+
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 Route::get('/cart', [CartController::class, 'show'])->name('cart.show');
 Route::post('/cart/{product}', [CartController::class, 'add'])->name('cart.add');
@@ -35,6 +47,9 @@ Route::delete('/cart/{product}', [CartController::class, 'remove'])->name('cart.
 Route::middleware('auth')->group(function (): void {
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+});
+
+Route::middleware(['auth', 'email.verified'])->group(function (): void {
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout.show');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
@@ -42,7 +57,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/orders/{order}/pay', [OrderController::class, 'pay'])->name('orders.pay');
 });
 
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function (): void {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'email.verified', 'admin'])->group(function (): void {
     Route::redirect('/', '/admin/products')->name('home');
     Route::resource('products', AdminProductController::class)->except('show');
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
